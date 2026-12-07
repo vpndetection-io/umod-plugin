@@ -8,7 +8,13 @@ The official [VPNDetection](https://vpndetection.io) plugin for uMod servers: Ru
 
 Copy `VPNDetection.cs` into your server's `oxide/plugins` folder (`carbon/plugins` on Carbon). The server compiles it and writes its config to `oxide/config/VPNDetection.json`.
 
-It works without a key. A free key from https://app.vpndetection.io goes in the config's `ApiKey`.
+It works without a key, checking for Tor and privacy relays, and for VPNs on only some lookups. A free key from https://app.vpndetection.io keeps the VPN check, on your organization's quota: it goes in the config's `ApiKey`.
+
+## Configuration
+
+By default it kicks players on a VPN or Tor. `Kick on` turns each flag on or off, the proxy and hosting ones included, which need a paid plan. Players with the `vpndetection.bypass` permission, and the addresses in `Allowed addresses`, are never checked.
+
+When a lookup fails, or an answer has no flag you turned on, the player gets in and the server log says why. Each address's answer is kept for `Cache minutes`.
 
 ## What it sends
 
