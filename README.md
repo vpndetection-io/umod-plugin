@@ -1,0 +1,29 @@
+# [<img src="https://s3.vpndetection.io/vpndetection-public/brand/mark.svg" alt="VPNDetection" height="28"/>](https://vpndetection.io/) VPNDetection for uMod
+
+[![license](https://img.shields.io/github/license/vpndetection-io/umod-plugin)](LICENSE)
+
+The official [VPNDetection](https://vpndetection.io) plugin for uMod servers: Rust, 7 Days to Die, Hurtworld and the other games Oxide or Carbon runs. It checks each player's address as they join and keeps out the ones you choose.
+
+## Getting Started
+
+Copy `VPNDetection.cs` into your server's `oxide/plugins` folder (`carbon/plugins` on Carbon). The server compiles it and writes its config to `oxide/config/VPNDetection.json`.
+
+It works without a key. A free key from https://app.vpndetection.io goes in the config's `ApiKey`.
+
+## What it sends
+
+The address of each player who joins, to `https://api.vpndetection.io`, with your key when you set one. Nothing else: no name, no Steam ID. Our privacy policy is at https://vpndetection.io/privacy, and questions go to support@vpndetection.io.
+
+## Other Libraries
+
+There are official VPNDetection client libraries available for many languages including PHP, Python, Go, Java, and Ruby. See our GitHub at https://github.com/vpndetection-io for more.
+
+## About VPNDetection
+
+VPN Detection API: Accurate anonymity detection identifying VPNs, residential proxies, hosting servers, Tor nodes, CDNs, relays and more.
+
+[<picture><source media="(prefers-color-scheme: dark)" srcset="https://s3.vpndetection.io/vpndetection-public/brand/logo-dark.svg"><img src="https://s3.vpndetection.io/vpndetection-public/brand/logo.svg" alt="VPNDetection" height="40"/></picture>](https://vpndetection.io/)
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).

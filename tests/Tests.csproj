@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The plugin's own file, compiled against the server's assemblies, which check.sh unpacks into
+       $(Managed) from Oxide's release. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NoWarn>CS0169;CS0414;CS0649;MSB3277</NoWarn>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../VPNDetection.cs" />
+    <Compile Include="Tests.cs" />
+    <Reference Include="$(Managed)/*.dll" Private="true" />
+  </ItemGroup>
+</Project>
