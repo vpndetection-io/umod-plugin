@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 0.1.1 - 2026-12-08
+
+### Fixes
+
+- Take the kick message from the lang file, so owners can reword or translate it ([`8c22b5f`](https://github.com/vpndetection-io/umod-plugin/commit/8c22b5f25369d63e52d0958585e2de3fa05e721c))
+
 ## 0.1.0 - 2026-12-08
 
 ### Features

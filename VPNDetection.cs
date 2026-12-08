@@ -7,7 +7,7 @@ using Oxide.Core.Libraries.Covalence;
 
 namespace Oxide.Plugins
 {
-    [Info("VPNDetection", "VPNDetection", "0.1.0")]
+    [Info("VPNDetection", "VPNDetection", "0.1.1")]
     [Description("Checks each joining player's address with VPNDetection and keeps out the ones you choose.")]
     public class VPNDetection : CovalencePlugin
     {
