@@ -81,4 +81,4 @@ To check a player, the plugin sends their address to `api.vpndetection.io` and n
 
 ## 💬 Help
 
-The source: https://github.com/vpndetection-io/umod-plugin. Questions: support@vpndetection.io
+The source: https://github.com/vpndetection-io/umod-plugin. Docs: https://docs.vpndetection.io/integrations/umod. Questions: support@vpndetection.io
