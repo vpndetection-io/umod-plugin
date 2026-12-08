@@ -81,7 +81,7 @@ namespace Oxide.Plugins
             Puts($"{player.Name} ({address}) kicked: {result.Flag}");
             if (player.IsConnected)
             {
-                player.Kick(config.KickMessage);
+                player.Kick(lang.GetMessage("Kicked", this, player.Id));
             }
         }
 
@@ -116,9 +116,6 @@ namespace Oxide.Plugins
                 ["is_hosting"] = false,
             };
 
-            [JsonProperty("Kick message")]
-            public string KickMessage = "This server does not allow connections through a VPN, proxy or Tor.";
-
             [JsonProperty("Allowed addresses")]
             public List<string> AllowedAddresses = new List<string>();
 
@@ -152,6 +149,15 @@ namespace Oxide.Plugins
         protected override void SaveConfig()
         {
             Config.WriteObject(config);
+        }
+
+        // What players read goes through the Lang API, so an owner can reword or translate it
+        protected override void LoadDefaultMessages()
+        {
+            lang.RegisterMessages(new Dictionary<string, string>
+            {
+                ["Kicked"] = "This server does not allow connections through a VPN, proxy or Tor.",
+            }, this);
         }
 
         // What an answer means, kept free of Oxide's types so it is tested on its own

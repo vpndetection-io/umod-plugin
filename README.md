@@ -16,6 +16,8 @@ By default it kicks players on a VPN or Tor. `Kick on` turns each flag on or off
 
 When a lookup fails, or an answer has no flag you turned on, the player gets in and the server log says why. Each address's answer is kept for `Cache minutes`.
 
+What a kicked player reads is `Kicked` in `oxide/lang/en/VPNDetection.json` (`carbon/lang/en` on Carbon), where you can reword it or add a translation.
+
 ## What it sends
 
 The address of each player who joins, to `https://api.vpndetection.io`, with your key when you set one. Nothing else: no name, no Steam ID. Our privacy policy is at https://vpndetection.io/privacy, and questions go to support@vpndetection.io.
