@@ -1,0 +1,1 @@
+Keeps VPN and Tor users off your server, so banned players can't slip back in behind one
