@@ -22,7 +22,7 @@
 ## 🎁 Free to start
 
 - Free key, no card: VPN, Tor and privacy relay checks, on your organization's quota
-- Data plan: proxies and hosting networks too: https://vpndetection.io/pricing
+- Paid Data plan: proxies and hosting networks too: https://vpndetection.io/pricing
 
 ## 🚀 Stays out of the way
 
