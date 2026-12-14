@@ -4,7 +4,7 @@
 
 - Banned players coming back through a VPN or Tor
 - Players hiding where they really connect from
-- With the Data plan, proxies and hosting networks too: residential, ISP, datacenter, mobile and public proxies
+- With a paid plan, proxies and hosting networks too: residential, ISP, datacenter, mobile and public proxies
 
 ## ⚡ Drop it in, no restart
 
@@ -22,7 +22,7 @@
 ## 🎁 Free to start
 
 - Free key, no card: VPN, Tor and privacy relay checks, on your organization's quota
-- Paid Data plan: proxies and hosting networks too: https://vpndetection.io/pricing
+- A paid plan: proxies and hosting networks too, at the volume you need: https://vpndetection.io/pricing
 
 ## 🚀 Stays out of the way
 
@@ -65,7 +65,7 @@ To check a player, the plugin sends their address to `api.vpndetection.io` and n
 ```
 
 - `ApiKey`: your key, optional
-- `Kick on`: each flag the player is kicked for. The proxy and hosting flags take the Data plan
+- `Kick on`: each flag the player is kicked for. The proxy and hosting flags take a paid plan
 - `Allowed addresses`: exact addresses that are never checked
 - `Cache minutes`: how long each address's answer is kept
 
