@@ -1,37 +1,84 @@
-# [<img src="https://s3.vpndetection.io/vpndetection-public/brand/mark.svg" alt="VPNDetection" height="28"/>](https://vpndetection.io/) VPNDetection for uMod
+**Keep VPN and Tor users off your server.** VPNDetection checks each player's address as they join and kicks the ones who come through a VPN or Tor, so a banned player can't slip back in behind one.
 
-[![license](https://img.shields.io/github/license/vpndetection-io/umod-plugin)](LICENSE)
+## 🎯 What it stops
 
-The official [VPNDetection](https://vpndetection.io) plugin for uMod servers: Rust, 7 Days to Die, Hurtworld and the other games Oxide or Carbon runs. It checks each player's address as they join and keeps out the ones you choose.
+- Banned players coming back through a VPN or Tor
+- Players hiding where they really connect from
+- With a paid plan, proxies and hosting networks too: residential, ISP, datacenter, mobile and public proxies
 
-## Getting Started
+## ⚡ Drop it in, no restart
 
-Copy `VPNDetection.cs` into your server's `oxide/plugins` folder (`carbon/plugins` on Carbon). The server compiles it and writes its config to `oxide/config/VPNDetection.json`.
+1. Copy `VPNDetection.cs` into `oxide/plugins` (`carbon/plugins` on Carbon)
+2. It starts checking each player who joins, with no account
+3. For the VPN check on every join, put a free key from https://app.vpndetection.io (no card) in the config's `ApiKey`
 
-It works without a key, checking for Tor and privacy relays, and for VPNs on only some lookups. A free key from https://app.vpndetection.io keeps the VPN check, on your organization's quota: it goes in the config's `ApiKey`.
+## 🔧 You decide what happens
 
-## Configuration
+- Turn each check on or off: VPN, Tor, privacy relays, hosting networks and each kind of proxy
+- Players with the `vpndetection.bypass` permission are never checked
+- Addresses you trust go in `Allowed addresses`
+- Reword or translate the kick message in the lang file
 
-By default it kicks players on a VPN or Tor. `Kick on` turns each flag on or off, the proxy and hosting ones included, which need a paid plan. Players with the `vpndetection.bypass` permission, and the addresses in `Allowed addresses`, are never checked.
+## 🎁 Free to start
 
-When a lookup fails, or an answer has no flag you turned on, the player gets in and the server log says why. Each address's answer is kept for `Cache minutes`.
+- Free key, no card: VPN, Tor and privacy relay checks, on your organization's quota
+- A paid plan: proxies and hosting networks too, at the volume you need: https://vpndetection.io/pricing
 
-What a kicked player reads is `Kicked` in `oxide/lang/en/VPNDetection.json` (`carbon/lang/en` on Carbon), where you can reword it or add a translation.
+## 🚀 Stays out of the way
 
-## What it sends
+- The lookup runs in the background, so nobody waits to join
+- If a lookup fails or your quota is spent, the player gets in and the server log says why
+- Each answer is kept for `Cache minutes`, so a player who rejoins costs no second lookup
+- One file for Rust and the other games Oxide or Carbon runs, like 7 Days to Die and Hurtworld
 
-The address of each player who joins, to `https://api.vpndetection.io`, with your key when you set one. Nothing else: no name, no Steam ID. Our privacy policy is at https://vpndetection.io/privacy, and questions go to support@vpndetection.io.
+## 🔒 What it sends
 
-## Other Libraries
+To check a player, the plugin sends their address to `api.vpndetection.io` and nothing else about them: no name, no Steam ID. Requests name the plugin and its version. Privacy policy: https://vpndetection.io/privacy
 
-There are official VPNDetection client libraries available for many languages including PHP, Python, Go, Java, and Ruby. See our GitHub at https://github.com/vpndetection-io for more.
+## 🔑 Permissions and commands
 
-## About VPNDetection
+- `vpndetection.bypass`: the player is never checked. Grant it to a player or a group, as `oxide.grant group admin vpndetection.bypass` (`c.grant` on Carbon)
+- There are no commands
 
-VPN Detection API: Accurate anonymity detection identifying VPNs, residential proxies, hosting servers, Tor nodes, CDNs, relays and more.
+## 📄 Configuration
 
-[<picture><source media="(prefers-color-scheme: dark)" srcset="https://s3.vpndetection.io/vpndetection-public/brand/logo-dark.svg"><img src="https://s3.vpndetection.io/vpndetection-public/brand/logo.svg" alt="VPNDetection" height="40"/></picture>](https://vpndetection.io/)
+`oxide/config/VPNDetection.json` (`carbon/configs` on Carbon), as the plugin first writes it:
 
-## License
+```json
+{
+  "ApiKey": "",
+  "ApiKey note": "Optional. Without a key some lookups answer without every flag, and those players are let in and logged. A free key, no card, is at https://app.vpndetection.io. Terms: https://vpndetection.io/terms. Privacy: https://vpndetection.io/privacy.",
+  "Kick on": {
+    "is_vpn": true,
+    "is_tor": true,
+    "is_relay": false,
+    "is_resproxy": false,
+    "is_ispproxy": false,
+    "is_dcproxy": false,
+    "is_mobproxy": false,
+    "is_pubproxy": false,
+    "is_hosting": false
+  },
+  "Allowed addresses": [],
+  "Cache minutes": 60
+}
+```
 
-This project is licensed under the [MIT License](LICENSE).
+- `ApiKey`: your key, optional
+- `Kick on`: each flag the player is kicked for. The proxy and hosting flags take a paid plan
+- `Allowed addresses`: exact addresses that are never checked
+- `Cache minutes`: how long each address's answer is kept
+
+## 🌐 Localization
+
+`oxide/lang/en/VPNDetection.json` (`carbon/lang/en` on Carbon):
+
+```json
+{
+  "Kicked": "This server does not allow connections through a VPN, proxy or Tor."
+}
+```
+
+## 💬 Help
+
+The source: https://github.com/vpndetection-io/umod-plugin. Questions: support@vpndetection.io
