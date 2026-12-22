@@ -30,6 +30,10 @@ internal static class Tests
             kick: true, flag: "is_tor", cacheable: true);
         Check("a spent key's 429 lets in", Verdict.Decide(429, "", VpnAndTor),
             kick: false, cacheable: false, error: true);
+        Same("a refusal is logged in the API's words",
+            Verdict.Decide(429, "{\"error\":\"lookups without an API key are used up\"}", VpnAndTor).Error,
+            "lookups without an API key are used up");
+        Same("a refusal with no words is its status", Verdict.Decide(429, "", VpnAndTor).Error, "HTTP 429");
         Check("a capped answer lets in", Verdict.Decide(200, "{\"cap_reached\":true,\"is_tor\":false}", VpnAndTor),
             kick: false, cacheable: false, error: true);
         Check("a server error lets in", Verdict.Decide(500, "oops", VpnAndTor),

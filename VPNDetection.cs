@@ -174,13 +174,9 @@ namespace Oxide.Plugins
 
             public static Result Decide(int code, string body, IDictionary<string, bool> kickOn)
             {
-                if (code == 429)
-                {
-                    return new Result { Error = "the key's quota is spent" };
-                }
                 if (code != 200)
                 {
-                    return new Result { Error = $"HTTP {code}" };
+                    return new Result { Error = Refusal(body) ?? $"HTTP {code}" };
                 }
                 JObject answer;
                 try
@@ -193,7 +189,7 @@ namespace Oxide.Plugins
                 }
                 if (answer.Value<bool?>("cap_reached") == true)
                 {
-                    return new Result { Error = "the key's quota is spent" };
+                    return new Result { Error = "the lookups with every flag are used up" };
                 }
                 var missing = new List<string>();
                 foreach (KeyValuePair<string, bool> flag in kickOn)
@@ -217,6 +213,24 @@ namespace Oxide.Plugins
                     return new Result { Note = $"the answer has no {string.Join(", ", missing)}" };
                 }
                 return new Result { Cacheable = true };
+            }
+
+            // The API's own words for a refusal: whose lookups ran out, a key's or those without one, and what helps.
+            private static string Refusal(string body)
+            {
+                if (string.IsNullOrEmpty(body))
+                {
+                    return null;
+                }
+                try
+                {
+                    JToken error = JObject.Parse(body)["error"];
+                    return error != null && error.Type == JTokenType.String ? error.Value<string>() : null;
+                }
+                catch (JsonException)
+                {
+                    return null;
+                }
             }
 
             // Covalence gives the address alone on most games and with its port on some.
