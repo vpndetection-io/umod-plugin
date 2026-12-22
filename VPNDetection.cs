@@ -225,7 +225,8 @@ namespace Oxide.Plugins
                 try
                 {
                     JToken error = JObject.Parse(body)["error"];
-                    return error != null && error.Type == JTokenType.String ? error.Value<string>() : null;
+                    string words = error != null && error.Type == JTokenType.String ? error.Value<string>() : null;
+                    return string.IsNullOrWhiteSpace(words) ? null : words;
                 }
                 catch (JsonException)
                 {

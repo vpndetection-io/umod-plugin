@@ -34,6 +34,8 @@ internal static class Tests
             Verdict.Decide(429, "{\"error\":\"lookups without an API key are used up\"}", VpnAndTor).Error,
             "lookups without an API key are used up");
         Same("a refusal with no words is its status", Verdict.Decide(429, "", VpnAndTor).Error, "HTTP 429");
+        Same("a refusal with blank words is its status", Verdict.Decide(502, "{\"error\":\"\"}", VpnAndTor).Error,
+            "HTTP 502");
         Check("a capped answer lets in", Verdict.Decide(200, "{\"cap_reached\":true,\"is_tor\":false}", VpnAndTor),
             kick: false, cacheable: false, error: true);
         Check("a server error lets in", Verdict.Decide(500, "oops", VpnAndTor),
