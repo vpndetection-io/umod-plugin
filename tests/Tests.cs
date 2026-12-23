@@ -93,6 +93,18 @@ internal static partial class Tests
             && string.Join(" ", problems).Contains("\"is_tor\""));
 
         problems.Clear();
+        PluginConfig cased = PluginConfig.Read(
+            JObject.Parse("{\"apikey\":\"k\",\"allowed Addresses\":[\"203.0.113.7\"],\"ApiKey note\":\"n\"}"), problems);
+        True("a setting's letter case doesn't matter", cased.ApiKey == "k" && cased.Allows("203.0.113.7")
+            && problems.Count == 0);
+
+        PluginConfig odd = PluginConfig.Read(
+            JObject.Parse("{\"Allowed addresses\":[\"203.0.113.0/24\",null,\"203.0.113.7\"],\"Alowed\":[]}"), problems);
+        True("an entry that is no address is named, and the rest count", odd.Allows("203.0.113.7")
+            && problems.Count == 3 && string.Join(" ", problems).Contains("\"203.0.113.0/24\""));
+        True("a setting it doesn't know is named", string.Join(" ", problems).Contains("\"Alowed\""));
+
+        problems.Clear();
         PluginConfig quoted = PluginConfig.Read(
             JObject.Parse("{\"Kick on\":{\"is_vpn\":\"false\"},\"Cache minutes\":\"5\"}"), problems);
         True("a flag and a number in quotes still count", !quoted.KickOn["is_vpn"] && quoted.CacheMinutes == 5
@@ -107,13 +119,17 @@ internal static partial class Tests
 
     private static void OneLookup()
     {
-        var waiting = new Oxide.Plugins.VPNDetection.Waiting<string>();
-        True("the first player from an address looks it up", waiting.Join("203.0.113.7", "a"));
-        True("the next one waits on that lookup", !waiting.Join("203.0.113.7", "b"));
-        True("another address has its own", waiting.Join("203.0.113.8", "c"));
+        var now = new DateTime(2026, 12, 23, 0, 0, 0, DateTimeKind.Utc);
+        var waiting = new Oxide.Plugins.VPNDetection.Waiting<string>(TimeSpan.FromSeconds(20));
+        True("the first player from an address looks it up", waiting.Join("203.0.113.7", "a", now));
+        True("the next one waits on that lookup", !waiting.Join("203.0.113.7", "b", now.AddSeconds(19)));
+        True("another address has its own", waiting.Join("203.0.113.8", "c", now));
         Same("everyone who waited gets the answer", string.Join(",", waiting.Leave("203.0.113.7")), "a,b");
         True("no one waits twice", waiting.Leave("203.0.113.7").Count == 0);
-        True("the address is looked up again after", waiting.Join("203.0.113.7", "d"));
+        True("the address is looked up again after", waiting.Join("203.0.113.7", "d", now));
+        True("a lookup whose answer was lost is made again", waiting.Join("203.0.113.7", "e", now.AddSeconds(20)));
+        True("and only once", !waiting.Join("203.0.113.7", "f", now.AddSeconds(21)));
+        Same("its answer is for everyone still waiting", string.Join(",", waiting.Leave("203.0.113.7")), "d,e,f");
     }
 
     private static void KeptAnswers()

@@ -17,7 +17,7 @@ namespace Oxide.Plugins
 
         private PluginConfig config;
         private readonly Answers answers = new Answers(10000);
-        private readonly Waiting<IPlayer> waiting = new Waiting<IPlayer>();
+        private readonly Waiting<IPlayer> waiting = new Waiting<IPlayer>(TimeSpan.FromSeconds(4 * TimeoutSeconds));
 
         private void Init()
         {
@@ -41,7 +41,7 @@ namespace Oxide.Plugins
                 Enforce(player, address, known);
                 return;
             }
-            if (waiting.Join(address, player))
+            if (waiting.Join(address, player, DateTime.UtcNow))
             {
                 LookUp(address);
             }
@@ -90,7 +90,14 @@ namespace Oxide.Plugins
             }
             foreach (IPlayer player in players)
             {
-                Enforce(player, address, result);
+                try
+                {
+                    Enforce(player, address, result);
+                }
+                catch (Exception e)
+                {
+                    PrintError($"{address} could not be kicked: {e.Message}");
+                }
             }
         }
 
@@ -107,31 +114,49 @@ namespace Oxide.Plugins
         // The players waiting on each address's one lookup, on the server's main thread alone.
         public class Waiting<T>
         {
-            private readonly Dictionary<string, List<T>> byAddress = new Dictionary<string, List<T>>();
-
-            // True for the first to wait, whose caller makes the lookup.
-            public bool Join(string address, T who)
+            private class Lookup
             {
-                List<T> others;
-                if (byAddress.TryGetValue(address, out others))
+                public DateTime Since;
+                public readonly List<T> Players = new List<T>();
+            }
+
+            private readonly Dictionary<string, Lookup> byAddress = new Dictionary<string, Lookup>();
+            private readonly TimeSpan patience;
+
+            public Waiting(TimeSpan patience)
+            {
+                this.patience = patience;
+            }
+
+            // True when the caller is to make the lookup: the first to wait, or one who joins long after an answer
+            // should have come, so a lost one never leaves the address unchecked.
+            public bool Join(string address, T who, DateTime now)
+            {
+                Lookup lookup;
+                bool under = byAddress.TryGetValue(address, out lookup) && now - lookup.Since < patience;
+                if (lookup == null)
                 {
-                    others.Add(who);
-                    return false;
+                    lookup = new Lookup();
+                    byAddress[address] = lookup;
                 }
-                byAddress[address] = new List<T> { who };
-                return true;
+                if (!under)
+                {
+                    lookup.Since = now;
+                }
+                lookup.Players.Add(who);
+                return !under;
             }
 
             // Everyone who waited, and the address is free to be looked up again.
             public List<T> Leave(string address)
             {
-                List<T> all;
-                if (!byAddress.TryGetValue(address, out all))
+                Lookup lookup;
+                if (!byAddress.TryGetValue(address, out lookup))
                 {
                     return new List<T>();
                 }
                 byAddress.Remove(address);
-                return all;
+                return lookup.Players;
             }
         }
 
@@ -225,6 +250,11 @@ namespace Oxide.Plugins
             [JsonProperty("Cache minutes")]
             public int CacheMinutes = 60;
 
+            private static readonly HashSet<string> Names = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "ApiKey", "ApiKey note", "Kick on", "Allowed addresses", "Cache minutes",
+            };
+
             public bool Allows(string address)
             {
                 return AllowedAddresses.Contains(address);
@@ -260,9 +290,17 @@ namespace Oxide.Plugins
                     {
                         return false;
                     }
-                    foreach (JToken address in addresses)
+                    foreach (JToken entry in addresses)
                     {
-                        read.AllowedAddresses.Add(Verdict.Address(address.ToString()));
+                        string address = Verdict.Address(entry.ToString());
+                        if (Verdict.IsAddress(address))
+                        {
+                            read.AllowedAddresses.Add(address);
+                        }
+                        else
+                        {
+                            problems.Add($"\"{entry}\" in \"Allowed addresses\" is not an address, so it allows no one");
+                        }
                     }
                     return true;
                 });
@@ -288,6 +326,13 @@ namespace Oxide.Plugins
                     }
                     return true;
                 });
+                foreach (JProperty setting in file.Properties())
+                {
+                    if (!Names.Contains(setting.Name))
+                    {
+                        problems.Add($"\"{setting.Name}\" is not a setting");
+                    }
+                }
                 return read;
             }
 
@@ -295,7 +340,7 @@ namespace Oxide.Plugins
             private static void Take(JObject from, string name, string wanted, List<string> problems,
                 Func<JToken, bool> take)
             {
-                JToken value = from[name];
+                JToken value = from.GetValue(name, StringComparison.OrdinalIgnoreCase);
                 if (value != null && !take(value))
                 {
                     problems.Add($"\"{name}\" should be {wanted}, so its default is used");
@@ -424,6 +469,12 @@ namespace Oxide.Plugins
                 {
                     return null;
                 }
+            }
+
+            public static bool IsAddress(string text)
+            {
+                UriHostNameType kind = text == null ? UriHostNameType.Unknown : Uri.CheckHostName(text);
+                return kind == UriHostNameType.IPv4 || kind == UriHostNameType.IPv6;
             }
 
             // Covalence gives the address alone on most games and with its port on some. One address is always one text,
