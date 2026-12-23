@@ -14,7 +14,9 @@ It works without a key, checking for Tor and privacy relays, and for VPNs on onl
 
 By default it kicks players on a VPN or Tor. `Kick on` turns each flag on or off, the proxy and hosting ones included, which need a paid plan. Players with the `vpndetection.bypass` permission, and the addresses in `Allowed addresses`, are never checked.
 
-When a lookup fails, or an answer has no flag you turned on, the player gets in and the server log says why. Each address's answer is kept for `Cache minutes`.
+Players are kicked after they join, since the lookup only starts when a player connects. A player on a VPN is in the game until the answer is back, and the plugin waits up to 5 seconds for it. When a lookup fails, or an answer has no flag you turned on, the player gets in and the server log says why. Each address's answer is kept for `Cache minutes`.
+
+The plugin never changes a config that's already there. If a setting is wrong, the server log names it and the plugin uses its default until you fix it and reload.
 
 What a kicked player reads is `Kicked` in `oxide/lang/en/VPNDetection.json` (`carbon/lang/en` on Carbon), where you can reword it or add a translation.
 

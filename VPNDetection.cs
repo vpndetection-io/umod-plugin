@@ -16,7 +16,8 @@ namespace Oxide.Plugins
         private const float TimeoutSeconds = 5f;
 
         private PluginConfig config;
-        private readonly Dictionary<string, Cached> cache = new Dictionary<string, Cached>();
+        private readonly Answers answers = new Answers(10000);
+        private readonly Waiting<IPlayer> waiting = new Waiting<IPlayer>();
 
         private void Init()
         {
@@ -30,16 +31,25 @@ namespace Oxide.Plugins
                 return;
             }
             string address = Verdict.Address(player.Address);
-            if (address == null || config.AllowedAddresses.Contains(address))
+            if (address == null || config.Allows(address))
             {
                 return;
             }
-            Cached hit;
-            if (cache.TryGetValue(address, out hit) && hit.Until > DateTime.UtcNow)
+            Verdict.Result known;
+            if (answers.TryGet(address, DateTime.UtcNow, out known))
             {
-                Enforce(player, address, hit.Result);
+                Enforce(player, address, known);
                 return;
             }
+            if (waiting.Join(address, player))
+            {
+                LookUp(address);
+            }
+        }
+
+        // One request for each address, however many players join from it before its answer is in.
+        private void LookUp(string address)
+        {
             var headers = new Dictionary<string, string>
             {
                 ["User-Agent"] = $"vpndetection-umod/{Version}",
@@ -49,23 +59,22 @@ namespace Oxide.Plugins
             {
                 headers["Authorization"] = $"Bearer {config.ApiKey}";
             }
-            webrequest.Enqueue(Api + address, null, (code, body) =>
+            try
             {
-                Verdict.Result result = Verdict.Decide(code, body, config.KickOn);
-                if (result.Cacheable)
-                {
-                    cache[address] = new Cached
-                    {
-                        Result = result,
-                        Until = DateTime.UtcNow.AddMinutes(config.CacheMinutes),
-                    };
-                }
-                Enforce(player, address, result);
-            }, this, RequestMethod.GET, headers, TimeoutSeconds);
+                webrequest.Enqueue(Api + address, null, (code, body) => Settle(address, code, body), this,
+                    RequestMethod.GET, headers, TimeoutSeconds);
+            }
+            catch (Exception)
+            {
+                waiting.Leave(address);
+                throw;
+            }
         }
 
-        private void Enforce(IPlayer player, string address, Verdict.Result result)
+        private void Settle(string address, int code, string body)
         {
+            List<IPlayer> players = waiting.Leave(address);
+            Verdict.Result result = Verdict.Decide(code, body, config.KickOn);
             if (result.Error != null)
             {
                 PrintError($"{address} let in, not checked: {result.Error}");
@@ -74,25 +83,119 @@ namespace Oxide.Plugins
             {
                 PrintWarning($"{address} let in, not checked: {result.Note}");
             }
-            if (!result.Kick)
+            if (result.Cacheable)
+            {
+                DateTime now = DateTime.UtcNow;
+                answers.Keep(address, result, now, now.AddMinutes(config.CacheMinutes));
+            }
+            foreach (IPlayer player in players)
+            {
+                Enforce(player, address, result);
+            }
+        }
+
+        private void Enforce(IPlayer player, string address, Verdict.Result result)
+        {
+            if (!result.Kick || !player.IsConnected)
             {
                 return;
             }
             Puts($"{player.Name} ({address}) kicked: {result.Flag}");
-            if (player.IsConnected)
+            player.Kick(lang.GetMessage("Kicked", this, player.Id));
+        }
+
+        // The players waiting on each address's one lookup, on the server's main thread alone.
+        public class Waiting<T>
+        {
+            private readonly Dictionary<string, List<T>> byAddress = new Dictionary<string, List<T>>();
+
+            // True for the first to wait, whose caller makes the lookup.
+            public bool Join(string address, T who)
             {
-                player.Kick(lang.GetMessage("Kicked", this, player.Id));
+                List<T> others;
+                if (byAddress.TryGetValue(address, out others))
+                {
+                    others.Add(who);
+                    return false;
+                }
+                byAddress[address] = new List<T> { who };
+                return true;
+            }
+
+            // Everyone who waited, and the address is free to be looked up again.
+            public List<T> Leave(string address)
+            {
+                List<T> all;
+                if (!byAddress.TryGetValue(address, out all))
+                {
+                    return new List<T>();
+                }
+                byAddress.Remove(address);
+                return all;
             }
         }
 
-        private class Cached
+        // The answers kept for Cache minutes, never more than `most` of them.
+        public class Answers
         {
-            public Verdict.Result Result;
-            public DateTime Until;
+            private struct Kept
+            {
+                public Verdict.Result Result;
+                public DateTime Until;
+            }
+
+            private readonly Dictionary<string, Kept> byAddress = new Dictionary<string, Kept>();
+            private readonly int most;
+
+            public Answers(int most)
+            {
+                this.most = most;
+            }
+
+            public int Count
+            {
+                get { return byAddress.Count; }
+            }
+
+            public bool TryGet(string address, DateTime now, out Verdict.Result result)
+            {
+                Kept kept;
+                bool fresh = byAddress.TryGetValue(address, out kept) && kept.Until > now;
+                result = fresh ? kept.Result : default(Verdict.Result);
+                return fresh;
+            }
+
+            // Each new answer first drops the expired ones, then, when it's still full, the one that expires soonest.
+            public void Keep(string address, Verdict.Result result, DateTime now, DateTime until)
+            {
+                byAddress.Remove(address);
+                var expired = new List<string>();
+                string soonest = null;
+                foreach (KeyValuePair<string, Kept> entry in byAddress)
+                {
+                    if (entry.Value.Until <= now)
+                    {
+                        expired.Add(entry.Key);
+                    }
+                    else if (soonest == null || entry.Value.Until < byAddress[soonest].Until)
+                    {
+                        soonest = entry.Key;
+                    }
+                }
+                foreach (string old in expired)
+                {
+                    byAddress.Remove(old);
+                }
+                if (byAddress.Count >= most)
+                {
+                    byAddress.Remove(soonest);
+                }
+                byAddress[address] = new Kept { Result = result, Until = until };
+            }
         }
 
         // Config
-        private class PluginConfig
+        public class PluginConfig
         {
             [JsonProperty("ApiKey")]
             public string ApiKey = "";
@@ -121,6 +224,83 @@ namespace Oxide.Plugins
 
             [JsonProperty("Cache minutes")]
             public int CacheMinutes = 60;
+
+            public bool Allows(string address)
+            {
+                return AllowedAddresses.Contains(address);
+            }
+
+            // Each setting is read on its own, so a wrong one takes its default and the rest stay as written.
+            public static PluginConfig Read(JObject file, List<string> problems)
+            {
+                var read = new PluginConfig();
+                Take(file, "ApiKey", "text", problems, value =>
+                {
+                    if (!(value is JValue))
+                    {
+                        return false;
+                    }
+                    read.ApiKey = value.ToString().Trim();
+                    return true;
+                });
+                Take(file, "Cache minutes", "a whole number", problems, value =>
+                {
+                    int minutes;
+                    if (!int.TryParse(value.ToString(), out minutes))
+                    {
+                        return false;
+                    }
+                    read.CacheMinutes = minutes;
+                    return true;
+                });
+                Take(file, "Allowed addresses", "a list of addresses", problems, value =>
+                {
+                    var addresses = value as JArray;
+                    if (addresses == null)
+                    {
+                        return false;
+                    }
+                    foreach (JToken address in addresses)
+                    {
+                        read.AllowedAddresses.Add(Verdict.Address(address.ToString()));
+                    }
+                    return true;
+                });
+                Take(file, "Kick on", "a group of flags", problems, value =>
+                {
+                    var flags = value as JObject;
+                    if (flags == null)
+                    {
+                        return false;
+                    }
+                    foreach (JProperty flag in flags.Properties())
+                    {
+                        Take(flags, flag.Name, "true or false", problems, set =>
+                        {
+                            bool on;
+                            if (!bool.TryParse(set.ToString(), out on))
+                            {
+                                return false;
+                            }
+                            read.KickOn[flag.Name] = on;
+                            return true;
+                        });
+                    }
+                    return true;
+                });
+                return read;
+            }
+
+            // A setting the file leaves out has its default and is no mistake. One `take` refuses is.
+            private static void Take(JObject from, string name, string wanted, List<string> problems,
+                Func<JToken, bool> take)
+            {
+                JToken value = from[name];
+                if (value != null && !take(value))
+                {
+                    problems.Add($"\"{name}\" should be {wanted}, so its default is used");
+                }
+            }
         }
 
         protected override void LoadDefaultConfig()
@@ -130,20 +310,23 @@ namespace Oxide.Plugins
 
         protected override void LoadConfig()
         {
+            // Oxide writes the defaults to a new file here. A file already there is only read: written back, one mistake
+            // in it would cost the owner their key and their list.
             base.LoadConfig();
+            var problems = new List<string>();
             try
             {
-                config = Config.ReadObject<PluginConfig>();
+                config = PluginConfig.Read(Config.ReadObject<JObject>() ?? new JObject(), problems);
             }
             catch (Exception e)
             {
-                PrintError($"config unreadable, so defaults are used: {e.Message}");
-            }
-            if (config == null)
-            {
                 config = new PluginConfig();
+                problems.Add($"the file can't be read, so every default is used: {e.Message}");
             }
-            SaveConfig();
+            foreach (string problem in problems)
+            {
+                PrintError($"config left as it is, fix it and reload the plugin: {problem}");
+            }
         }
 
         protected override void SaveConfig()
@@ -178,6 +361,10 @@ namespace Oxide.Plugins
                 {
                     return new Result { Error = Refusal(body) ?? $"HTTP {code}" };
                 }
+                if (string.IsNullOrWhiteSpace(body))
+                {
+                    return new Result { Error = "empty answer" };
+                }
                 JObject answer;
                 try
                 {
@@ -187,7 +374,7 @@ namespace Oxide.Plugins
                 {
                     return new Result { Error = $"unreadable answer: {e.Message}" };
                 }
-                if (answer.Value<bool?>("cap_reached") == true)
+                if (IsTrue(answer["cap_reached"]))
                 {
                     return new Result { Error = "the lookups with every flag are used up" };
                 }
@@ -203,7 +390,7 @@ namespace Oxide.Plugins
                     {
                         missing.Add(flag.Key);
                     }
-                    else if (value.Value<bool>())
+                    else if (IsTrue(value))
                     {
                         return new Result { Kick = true, Flag = flag.Key, Cacheable = true };
                     }
@@ -213,6 +400,11 @@ namespace Oxide.Plugins
                     return new Result { Note = $"the answer has no {string.Join(", ", missing)}" };
                 }
                 return new Result { Cacheable = true };
+            }
+
+            private static bool IsTrue(JToken value)
+            {
+                return value != null && value.Type == JTokenType.Boolean && value.Value<bool>();
             }
 
             // The API's own words for a refusal: whose lookups ran out, a key's or those without one, and what helps.
@@ -234,13 +426,15 @@ namespace Oxide.Plugins
                 }
             }
 
-            // Covalence gives the address alone on most games and with its port on some.
+            // Covalence gives the address alone on most games and with its port on some. One address is always one text,
+            // as the allowed list, the kept answers and the lookups under way all go by it.
             public static string Address(string raw)
             {
-                if (string.IsNullOrEmpty(raw))
+                if (string.IsNullOrWhiteSpace(raw))
                 {
                     return null;
                 }
+                raw = raw.Trim().ToLowerInvariant();
                 if (raw.StartsWith("["))
                 {
                     int end = raw.IndexOf(']');

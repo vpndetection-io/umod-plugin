@@ -6,6 +6,10 @@
 - Players hiding where they really connect from
 - With a paid plan, proxies and hosting networks too: residential, ISP, datacenter, mobile and public proxies
 
+## ⏱️ When the kick happens
+
+Players are kicked after they join: the lookup starts when a player connects and never holds up the server. A player on a VPN can move and play until the answer is back, and then they're kicked. The plugin waits up to 5 seconds for an answer. If it already has one for that address, it kicks as soon as they connect.
+
 ## ⚡ Drop it in, no restart
 
 1. Copy `VPNDetection.cs` into `oxide/plugins` (`carbon/plugins` on Carbon)
@@ -27,6 +31,7 @@
 ## 🚀 Stays out of the way
 
 - The lookup runs in the background, so nobody waits to join
+- Players who join together from one address cost one lookup
 - If a lookup fails or your quota is spent, the player gets in and the server log says why
 - Each answer is kept for `Cache minutes`, so a player who rejoins costs no second lookup
 - One file for Rust and the other games Oxide or Carbon runs, like 7 Days to Die and Hurtworld
@@ -68,6 +73,8 @@ To check a player, the plugin sends their address to `api.vpndetection.io` and n
 - `Kick on`: each flag the player is kicked for. The proxy and hosting flags take a paid plan
 - `Allowed addresses`: exact addresses that are never checked
 - `Cache minutes`: how long each address's answer is kept
+
+The plugin writes this file once and never changes it after that. If a setting is wrong, the server log names it and the plugin uses that setting's default until you fix it and reload. To start over, delete the file and reload the plugin.
 
 ## 🌐 Localization
 

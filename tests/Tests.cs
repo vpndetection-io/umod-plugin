@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using Newtonsoft.Json.Linq;
+using Answers = Oxide.Plugins.VPNDetection.Answers;
+using PluginConfig = Oxide.Plugins.VPNDetection.PluginConfig;
 using Verdict = Oxide.Plugins.VPNDetection.Verdict;
 
-internal static class Tests
+internal static partial class Tests
 {
     private static int failed;
 
@@ -38,6 +41,17 @@ internal static class Tests
             "HTTP 502");
         Check("a capped answer lets in", Verdict.Decide(200, "{\"cap_reached\":true,\"is_tor\":false}", VpnAndTor),
             kick: false, cacheable: false, error: true);
+        Check("a cap_reached that is no flag leaves the verdict to the flags",
+            Verdict.Decide(200, "{\"cap_reached\":\"soon\",\"is_vpn\":true,\"is_tor\":false}", VpnAndTor),
+            kick: true, flag: "is_vpn", cacheable: true);
+        Check("a cap_reached that is a group leaves it too",
+            Verdict.Decide(200, "{\"cap_reached\":{},\"is_vpn\":false,\"is_tor\":false}", VpnAndTor),
+            kick: false, cacheable: true);
+        foreach (string empty in new[] { null, "", " " })
+        {
+            Check("an empty answer lets in", Verdict.Decide(200, empty, VpnAndTor),
+                kick: false, cacheable: false, error: true);
+        }
         Check("a server error lets in", Verdict.Decide(500, "oops", VpnAndTor),
             kick: false, cacheable: false, error: true);
         Check("a timeout lets in", Verdict.Decide(0, null, VpnAndTor),
@@ -49,8 +63,81 @@ internal static class Tests
         Same("IPv6 alone", Verdict.Address("2001:db8::1"), "2001:db8::1");
         Same("IPv6 with its port", Verdict.Address("[2001:db8::1]:28015"), "2001:db8::1");
         Same("no address", Verdict.Address(""), null);
+        Same("IPv6 in capitals", Verdict.Address(" 2001:DB8::1 "), "2001:db8::1");
+        Settings();
+        ConfigFile();
+        OneLookup();
+        KeptAnswers();
         Console.WriteLine(failed == 0 ? "ok: verdict tests" : $"{failed} verdict test(s) failed");
         return failed == 0 ? 0 : 1;
+    }
+
+    private static void Settings()
+    {
+        var problems = new List<string>();
+        PluginConfig nulls = PluginConfig.Read(
+            JObject.Parse("{\"ApiKey\":\"k\",\"Kick on\":null,\"Allowed addresses\":null}"), problems);
+        True("a null Kick on is the default", nulls.KickOn["is_vpn"] && nulls.KickOn["is_tor"] && !nulls.KickOn["is_relay"]);
+        True("a null allowed list allows no one", !nulls.Allows("203.0.113.7"));
+        True("both nulls are named", problems.Count == 2 && string.Join(" ", problems).Contains("\"Kick on\"")
+            && string.Join(" ", problems).Contains("\"Allowed addresses\""));
+
+        problems.Clear();
+        PluginConfig one = PluginConfig.Read(JObject.Parse("{\"ApiKey\":\"k\",\"Cache minutes\":\"an hour\","
+            + "\"Allowed addresses\":[\"2001:DB8::1\"],\"Kick on\":{\"is_vpn\":false,\"is_tor\":\"yes\"}}"), problems);
+        Same("a wrong setting keeps the key", one.ApiKey, "k");
+        True("and the allowed list, in any spelling", one.Allows("2001:db8::1"));
+        True("and the flags that are right", !one.KickOn["is_vpn"] && one.KickOn["is_tor"]);
+        True("and takes its own default", one.CacheMinutes == 60);
+        True("each wrong one is named", problems.Count == 2 && string.Join(" ", problems).Contains("\"Cache minutes\"")
+            && string.Join(" ", problems).Contains("\"is_tor\""));
+
+        problems.Clear();
+        PluginConfig quoted = PluginConfig.Read(
+            JObject.Parse("{\"Kick on\":{\"is_vpn\":\"false\"},\"Cache minutes\":\"5\"}"), problems);
+        True("a flag and a number in quotes still count", !quoted.KickOn["is_vpn"] && quoted.CacheMinutes == 5
+            && problems.Count == 0);
+
+        PluginConfig.Read(JObject.Parse("{}"), problems);
+        True("a setting that isn't there is no mistake", problems.Count == 0);
+    }
+
+    // Tests its own LoadConfig, where Oxide's assemblies are the ones compiled against.
+    static partial void ConfigFile();
+
+    private static void OneLookup()
+    {
+        var waiting = new Oxide.Plugins.VPNDetection.Waiting<string>();
+        True("the first player from an address looks it up", waiting.Join("203.0.113.7", "a"));
+        True("the next one waits on that lookup", !waiting.Join("203.0.113.7", "b"));
+        True("another address has its own", waiting.Join("203.0.113.8", "c"));
+        Same("everyone who waited gets the answer", string.Join(",", waiting.Leave("203.0.113.7")), "a,b");
+        True("no one waits twice", waiting.Leave("203.0.113.7").Count == 0);
+        True("the address is looked up again after", waiting.Join("203.0.113.7", "d"));
+    }
+
+    private static void KeptAnswers()
+    {
+        var now = new DateTime(2026, 12, 23, 0, 0, 0, DateTimeKind.Utc);
+        var answers = new Answers(3);
+        Verdict.Result got;
+        answers.Keep("a", new Verdict.Result { Kick = true }, now, now.AddMinutes(1));
+        True("an answer is kept", answers.TryGet("a", now, out got) && got.Kick);
+        True("until it expires", !answers.TryGet("a", now.AddMinutes(1), out got) && !got.Kick);
+        answers.Keep("b", got, now.AddMinutes(2), now.AddMinutes(10));
+        True("an expired one is removed", answers.Count == 1);
+        answers.Keep("c", got, now.AddMinutes(2), now.AddMinutes(9));
+        answers.Keep("d", got, now.AddMinutes(2), now.AddMinutes(11));
+        answers.Keep("e", got, now.AddMinutes(2), now.AddMinutes(12));
+        True("a full store drops the one expiring soonest", answers.Count == 3
+            && !answers.TryGet("c", now.AddMinutes(3), out got) && answers.TryGet("b", now.AddMinutes(3), out got));
+        answers.Keep("e", got, now.AddMinutes(3), now.AddMinutes(13));
+        True("the same address again takes no more room", answers.Count == 3);
+    }
+
+    private static void True(string name, bool ok)
+    {
+        Report(name, ok, "it isn't so");
     }
 
     private static void Check(string name, Verdict.Result got, bool kick, bool cacheable, string flag = null,

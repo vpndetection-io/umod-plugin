@@ -12,6 +12,8 @@
   <ItemGroup>
     <Compile Include="../VPNDetection.cs" />
     <Compile Include="Tests.cs" />
+    <Compile Include="ConfigFile.cs" Condition="!Exists('$(Managed)/Carbon.Common.dll')" />
     <Reference Include="$(Managed)/*.dll" Private="true" />
+    <ProjectReference Include="unity/UnityEngine.csproj" />
   </ItemGroup>
 </Project>
