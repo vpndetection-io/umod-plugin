@@ -1,3 +1,5 @@
+**External service required:** this plugin checks players with VPNDetection's API (`api.vpndetection.io`) and sends it each joining player's IP address. It works without an account, and a free key adds the VPN check on every join.
+
 **Keep VPN and Tor users off your server.** VPNDetection checks each player's address as they join and kicks the ones who come through a VPN or Tor, so a banned player can't slip back in behind one.
 
 ## 🎯 What it stops
