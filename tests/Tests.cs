@@ -31,6 +31,18 @@ internal static partial class Tests
             kick: false, cacheable: false, note: true);
         Check("a missing is_vpn still kicks Tor", Verdict.Decide(200, "{\"is_tor\":true}", VpnAndTor),
             kick: true, flag: "is_tor", cacheable: true);
+        var hosting = new Dictionary<string, bool>
+        {
+            ["is_vpn"] = true, ["is_tor"] = true, ["is_hosting"] = true, ["is_resproxy"] = true,
+        };
+        Verdict.Result partial = Verdict.Decide(200, "{\"is_vpn\":false,\"is_tor\":false}", hosting);
+        Check("an answer with some of the flags is kept", partial, kick: false, cacheable: true);
+        Same("the flags it lacks are named", string.Join(" ", partial.Missing), "is_hosting is_resproxy");
+        const string relay = "{\"is_vpn\":false,\"is_tor\":false,\"is_relay\":true,\"is_hosting\":true,\"is_resproxy\":true}";
+        Check("a relay is no hosting and no proxy", Verdict.Decide(200, relay, hosting), kick: false, cacheable: true);
+        hosting["is_relay"] = true;
+        Check("a relay is kicked once relays are", Verdict.Decide(200, relay, hosting),
+            kick: true, flag: "is_relay", cacheable: true);
         Check("a spent key's 429 lets in", Verdict.Decide(429, "", VpnAndTor),
             kick: false, cacheable: false, error: true);
         Same("a refusal is logged in the API's words",
@@ -103,6 +115,13 @@ internal static partial class Tests
         True("an entry that is no address is named, and the rest count", odd.Allows("203.0.113.7")
             && problems.Count == 3 && string.Join(" ", problems).Contains("\"203.0.113.0/24\""));
         True("a setting it doesn't know is named", string.Join(" ", problems).Contains("\"Alowed\""));
+
+        problems.Clear();
+        PluginConfig flags = PluginConfig.Read(
+            JObject.Parse("{\"Kick on\":{\"Is_VPN\":false,\"is_vpnn\":true}}"), problems);
+        True("a flag's letter case doesn't matter", !flags.KickOn["is_vpn"]);
+        True("a flag it doesn't know is named, and never looked for", problems.Count == 1
+            && problems[0].Contains("\"is_vpnn\"") && !flags.KickOn.ContainsKey("is_vpnn"));
 
         problems.Clear();
         PluginConfig quoted = PluginConfig.Read(

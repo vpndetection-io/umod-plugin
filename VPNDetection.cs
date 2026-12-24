@@ -17,6 +17,7 @@ namespace Oxide.Plugins
 
         private PluginConfig config;
         private readonly Answers answers = new Answers(10000);
+        private readonly HashSet<string> saidMissing = new HashSet<string>();
         private readonly Waiting<IPlayer> waiting = new Waiting<IPlayer>(TimeSpan.FromSeconds(4 * TimeoutSeconds));
 
         private void Init()
@@ -82,6 +83,13 @@ namespace Oxide.Plugins
             else if (result.Note != null)
             {
                 PrintWarning($"{address} let in, not checked: {result.Note}");
+            }
+            foreach (string flag in result.Missing ?? new List<string>())
+            {
+                if (saidMissing.Add(flag))
+                {
+                    PrintWarning($"{flag} is on under Kick on, but your key's answers don't have it, so it kicks no one");
+                }
             }
             if (result.Cacheable)
             {
@@ -313,6 +321,20 @@ namespace Oxide.Plugins
                     }
                     foreach (JProperty flag in flags.Properties())
                     {
+                        // A name matching no flag would leave the one it was meant for on, or fail every lookup.
+                        string known = null;
+                        foreach (string name in read.KickOn.Keys)
+                        {
+                            if (string.Equals(name, flag.Name, StringComparison.OrdinalIgnoreCase))
+                            {
+                                known = name;
+                            }
+                        }
+                        if (known == null)
+                        {
+                            problems.Add($"\"{flag.Name}\" in \"Kick on\" is not a flag, so it kicks no one");
+                            continue;
+                        }
                         Take(flags, flag.Name, "true or false", problems, set =>
                         {
                             bool on;
@@ -320,7 +342,7 @@ namespace Oxide.Plugins
                             {
                                 return false;
                             }
-                            read.KickOn[flag.Name] = on;
+                            read.KickOn[known] = on;
                             return true;
                         });
                     }
@@ -391,11 +413,20 @@ namespace Oxide.Plugins
         // What an answer means, kept free of Oxide's types so it is tested on its own
         public static class Verdict
         {
+            // Many addresses of iCloud Private Relay, WARP and company gateways are on hosting networks or seen in proxy
+            // pools as well, so neither counts against a relay: is_relay alone says what becomes of its players.
+            private static readonly HashSet<string> NotForRelays = new HashSet<string>
+            {
+                "is_hosting", "is_resproxy", "is_dcproxy", "is_ispproxy", "is_mobproxy", "is_pubproxy",
+            };
+
             public struct Result
             {
                 public bool Kick;
                 public string Flag;
                 public string Note;
+                // The flags to kick on that the key's plan doesn't answer, when the rest of the answer stands.
+                public List<string> Missing;
                 public string Error;
                 public bool Cacheable;
             }
@@ -423,13 +454,15 @@ namespace Oxide.Plugins
                 {
                     return new Result { Error = "the lookups with every flag are used up" };
                 }
+                int asked = 0;
                 var missing = new List<string>();
                 foreach (KeyValuePair<string, bool> flag in kickOn)
                 {
-                    if (!flag.Value)
+                    if (!flag.Value || (IsTrue(answer["is_relay"]) && NotForRelays.Contains(flag.Key)))
                     {
                         continue;
                     }
+                    asked++;
                     JToken value = answer[flag.Key];
                     if (value == null || value.Type != JTokenType.Boolean)
                     {
@@ -440,11 +473,12 @@ namespace Oxide.Plugins
                         return new Result { Kick = true, Flag = flag.Key, Cacheable = true };
                     }
                 }
-                if (missing.Count > 0)
+                // Without a key some lookups answer is_vpn and others don't, so the next one may.
+                if (missing.Count > 0 && (missing.Count == asked || missing.Contains("is_vpn")))
                 {
                     return new Result { Note = $"the answer has no {string.Join(", ", missing)}" };
                 }
-                return new Result { Cacheable = true };
+                return new Result { Cacheable = true, Missing = missing };
             }
 
             private static bool IsTrue(JToken value)
