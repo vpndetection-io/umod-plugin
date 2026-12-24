@@ -14,7 +14,7 @@ Wipe day fills the server with new names, and one of them is the cheater you got
 
 To get there:
 
-1. Download [`VPNDetection.cs`](https://github.com/vpndetection-io/umod-plugin/releases/latest) and copy it into `oxide/plugins` (`carbon/plugins` on Carbon). The server compiles it as it runs, so there's nothing to restart.
+1. Download `VPNDetection.cs` from [its latest release](https://github.com/vpndetection-io/umod-plugin/releases/latest) or from [Codefling](https://codefling.com/plugins/vpndetection), and copy it into `oxide/plugins` (`carbon/plugins` on Carbon). The server compiles it as it runs, so there's nothing to restart.
 2. Put a [free API key](https://app.vpndetection.io/auth/signup?utm_source=readme&utm_medium=referral&utm_campaign=umod-plugin), which takes no card, in `ApiKey` in the config it has now written: `oxide/config/VPNDetection.json` (`carbon/configs` on Carbon).
 3. Load it again with `oxide.reload VPNDetection`, or `c.reload VPNDetection` on Carbon.
 
@@ -58,9 +58,9 @@ Under `Kick on`, each flag is `true` or `false`, and one that's on is enough:
 | `is_relay` | off | mostly Cloudflare WARP, which is free, and which many people leave on without a thought for your server. Turn it on once a ban is dodged that way |
 | `is_dcproxy`, `is_ispproxy`, `is_pubproxy` | off | a proxy on a server, or one that anybody can use |
 | `is_resproxy`, `is_mobproxy` | off | a home or a phone network whose address a proxy service also sells. Your player may live there and know nothing of it |
-| `is_hosting` | off | a rented server. WARP is flagged here too, so this kicks its users even with `is_relay` off |
+| `is_hosting` | off | a rented server. WARP runs on those too, but with `is_relay` off its users stay |
 
-The last three rows take [a paid plan that answers them](https://vpndetection.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=umod-plugin). Turn one on with a free key, and the log complains about every player who joins.
+The last three rows take [a paid plan that answers them](https://vpndetection.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=umod-plugin). Turn one on with a free key and it kicks nobody, which the log says once.
 
 ## When everybody gets in
 
@@ -71,7 +71,7 @@ A player nobody could check is let in, and nothing in the game tells you. The lo
 | `invalid API key` | copy the key again from the console |
 | `this organization's quota is used` | until it resets, nobody is checked. The rest of the line says what helps sooner, such as [a paid plan](https://vpndetection.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=umod-plugin) |
 | `HTTP 0` | no answer came, or not within five seconds. If you see it at every join, the server can't reach `https://api.vpndetection.io` |
-| `the answer has no is_hosting` | that flag is on, and your plan doesn't answer it. VPNs are still kicked, but everybody else costs a lookup at every join, because such an answer isn't kept |
+| `the answer has no is_vpn` | the plugin runs without a key. Put one in the config |
 
 A line that starts with `config left as it is` names a setting you mistyped. The plugin uses the default for that one, and never writes over your file.
 
@@ -83,7 +83,7 @@ The player's address, your key, and the plugin's name and version, all to `https
 
 ## Other Libraries
 
-There are official VPNDetection client libraries available for many languages including PHP, Python, Go, Java, and Ruby. See our GitHub at https://github.com/vpndetection-io for more.
+There are official VPNDetection client libraries available for many languages including PHP, Python, Go, Java, Ruby, and many popular frameworks such as Django, Rails, and Laravel. See our GitHub at https://github.com/vpndetection-io for more.
 
 ## About VPNDetection
 

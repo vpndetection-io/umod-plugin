@@ -2,6 +2,15 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 0.1.3 - 2026-12-24
+
+### Fixes
+
+- Judge a relay as a relay alone: `is_hosting` kicked players on Cloudflare WARP though `is_relay` was off ([`2357c42`](https://github.com/vpndetection-io/umod-plugin/commit/2357c4238653ddd359d6c2bff81ab4c43ecb82c3))
+- Take a flag under `Kick on` in any letter case, and name one the plugin doesn't know: a misspelled flag left the one it was meant for on, or failed every lookup ([`2357c42`](https://github.com/vpndetection-io/umod-plugin/commit/2357c4238653ddd359d6c2bff81ab4c43ecb82c3))
+- Keep an answer that lacks a flag your plan doesn't answer, and log that flag once rather than for every player ([`2357c42`](https://github.com/vpndetection-io/umod-plugin/commit/2357c4238653ddd359d6c2bff81ab4c43ecb82c3))
+- Name an IPv6 range in `Allowed addresses`, which allowed no one without a word ([`82ac666`](https://github.com/vpndetection-io/umod-plugin/commit/82ac666c7729a158411e76a09f8547f509100bb6))
+
 ## 0.1.2 - 2026-12-23
 
 ### Fixes
