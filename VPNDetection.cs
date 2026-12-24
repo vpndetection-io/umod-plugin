@@ -75,7 +75,7 @@ namespace Oxide.Plugins
         private void Settle(string address, int code, string body)
         {
             List<IPlayer> players = waiting.Leave(address);
-            Verdict.Result result = Verdict.Decide(code, body, config.KickOn);
+            Verdict.Result result = Verdict.Decide(code, body, config.KickOn, !string.IsNullOrEmpty(config.ApiKey));
             if (result.Error != null)
             {
                 PrintError($"{address} let in, not checked: {result.Error}");
@@ -431,7 +431,7 @@ namespace Oxide.Plugins
                 public bool Cacheable;
             }
 
-            public static Result Decide(int code, string body, IDictionary<string, bool> kickOn)
+            public static Result Decide(int code, string body, IDictionary<string, bool> kickOn, bool keyed = true)
             {
                 if (code != 200)
                 {
@@ -473,8 +473,8 @@ namespace Oxide.Plugins
                         return new Result { Kick = true, Flag = flag.Key, Cacheable = true };
                     }
                 }
-                // Without a key some lookups answer is_vpn and others don't, so the next one may.
-                if (missing.Count > 0 && (missing.Count == asked || missing.Contains("is_vpn")))
+                // Without a key some lookups answer a flag and others don't, so the next one may.
+                if (missing.Count > 0 && (!keyed || missing.Count == asked || missing.Contains("is_vpn")))
                 {
                     return new Result { Note = $"the answer has no {string.Join(", ", missing)}" };
                 }
@@ -508,7 +508,8 @@ namespace Oxide.Plugins
             public static bool IsAddress(string text)
             {
                 UriHostNameType kind = text == null ? UriHostNameType.Unknown : Uri.CheckHostName(text);
-                return kind == UriHostNameType.IPv4 || kind == UriHostNameType.IPv6;
+                // CheckHostName takes an IPv6 range for an address.
+                return (kind == UriHostNameType.IPv4 || kind == UriHostNameType.IPv6) && !text.Contains("/");
             }
 
             // Covalence gives the address alone on most games and with its port on some. One address is always one text,

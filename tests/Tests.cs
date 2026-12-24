@@ -38,6 +38,8 @@ internal static partial class Tests
         Verdict.Result partial = Verdict.Decide(200, "{\"is_vpn\":false,\"is_tor\":false}", hosting);
         Check("an answer with some of the flags is kept", partial, kick: false, cacheable: true);
         Same("the flags it lacks are named", string.Join(" ", partial.Missing), "is_hosting is_resproxy");
+        Check("without a key it isn't, since the next lookup may have them",
+            Verdict.Decide(200, "{\"is_vpn\":false,\"is_tor\":false}", hosting, false), kick: false, cacheable: false, note: true);
         const string relay = "{\"is_vpn\":false,\"is_tor\":false,\"is_relay\":true,\"is_hosting\":true,\"is_resproxy\":true}";
         Check("a relay is no hosting and no proxy", Verdict.Decide(200, relay, hosting), kick: false, cacheable: true);
         hosting["is_relay"] = true;
@@ -75,6 +77,7 @@ internal static partial class Tests
         Same("IPv6 alone", Verdict.Address("2001:db8::1"), "2001:db8::1");
         Same("IPv6 with its port", Verdict.Address("[2001:db8::1]:28015"), "2001:db8::1");
         Same("no address", Verdict.Address(""), null);
+        True("a range is no address", !Verdict.IsAddress("203.0.113.0/24") && !Verdict.IsAddress("2001:db8::/32"));
         Same("IPv6 in capitals", Verdict.Address(" 2001:DB8::1 "), "2001:db8::1");
         Settings();
         ConfigFile();
