@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 0.1.4 - 2026-12-27
+
+### Fixes
+
+- Let a player in whose address is under `Allowed addresses` in another spelling, IPv4 written as IPv6 (`::ffff:203.0.113.7`) among them: they were looked up, and could be kicked ([`d0902f4`](https://github.com/vpndetection-io/umod-plugin/commit/d0902f456bb0dd6c76ff667c5dc5e8583da82d59))
+
 ## 0.1.3 - 2026-12-24
 
 ### Fixes
