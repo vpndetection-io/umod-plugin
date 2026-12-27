@@ -524,14 +524,31 @@ namespace Oxide.Plugins
                 if (raw.StartsWith("["))
                 {
                     int end = raw.IndexOf(']');
-                    return end > 1 ? raw.Substring(1, end - 1) : null;
+                    return end > 1 ? OneSpelling(raw.Substring(1, end - 1)) : null;
                 }
                 int colon = raw.IndexOf(':');
                 if (colon > 0 && colon == raw.LastIndexOf(':'))
                 {
                     return raw.Substring(0, colon);
                 }
-                return raw;
+                return OneSpelling(raw);
+            }
+
+            // IPv6 can be written many ways, and a server that takes both kinds writes IPv4 as IPv6 (::ffff:203.0.113.7).
+            private static string OneSpelling(string text)
+            {
+                const string Mapped = "::ffff:";
+                Uri uri;
+                string shortest = Uri.CheckHostName(text) == UriHostNameType.IPv6 && IsAddress(text)
+                    && Uri.TryCreate("http://[" + text + "]/", UriKind.Absolute, out uri) ? uri.Host.Trim('[', ']') : text;
+                foreach (string spelling in new[] { shortest, text })
+                {
+                    if (spelling.StartsWith(Mapped) && Uri.CheckHostName(spelling.Substring(Mapped.Length)) == UriHostNameType.IPv4)
+                    {
+                        return spelling.Substring(Mapped.Length);
+                    }
+                }
+                return shortest;
             }
         }
     }
